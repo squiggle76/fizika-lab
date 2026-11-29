@@ -8,6 +8,7 @@ for(const entry of catalog.modules.filter(m=>m.runtime)){
 }
 export function publicCatalog(){return {...catalog,modules:catalog.modules.map(({runtime,...m})=>m)}}
 export function progressSummary(state,count,blocks=[]){
+ if(state.status==='not_started')return {status:'not_started',percent:0};
  const complete=state.block===count-1&&['passed','teacher_override'].includes(state.status);
  const skills=blocks[state.block]?.skills||[],correct=new Set((state.attempts||[]).filter(a=>a.correct&&a.phase!=='diagnostic').map(a=>a.sourceSkill||a.skill));
  const fraction=skills.length?skills.filter(s=>correct.has(s)).length/skills.length:0;
