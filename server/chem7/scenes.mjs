@@ -1,0 +1,8 @@
+import {combustion} from './lesson.mjs';
+export const reference={title:'Карта величин',nodes:[['V','л'],['n','моль'],['m','г'],['N','частинок']],links:[['V','n','÷ Vₘ'],['n','V','× Vₘ'],['m','n','÷ M'],['n','m','× M'],['N','n','÷ Nₐ'],['n','N','× Nₐ']],note:'Vₘ≈22,4 л/моль за н.у. Для газів за однакових умов можна застосувати відношення об’ємів без переходу до молів.'};
+export function scenes(block){switch(block){
+case 'balance':return [{type:'equation',gas:'C4H10',coeff:[1,1,1,1]},{type:'equation',gas:'C4H10',coeff:[1,1,4,1]},{type:'equation',gas:'C4H10',coeff:[1,1,4,5]},{type:'equation',gas:'C4H10',coeff:[1,6.5,4,5]},{type:'equation',gas:'C4H10',coeff:combustion('C4H10'),atomCounts:true}];
+case 'volume':return [{type:'equation',gas:'C2H6',coeff:combustion('C2H6')},{type:'volumeBars',gas:'C2H6',coeff:combustion('C2H6'),scale:1},{type:'volumeBars',gas:'C2H6',coeff:combustion('C2H6'),scale:4,interactive:true}];
+case 'mixture':return [{type:'mixture',total:50},{type:'mixture',total:50,gases:['C2H2','C2H6'],percent:30},{type:'mixture',total:50,gases:['C2H2','C2H6'],percent:30,volumes:[15,35],interactive:true}];
+case 'oxygen':return [{type:'mixture',total:60,gases:['C2H2','C2H6'],percent:40,volumes:[24,36]},{type:'equations',gases:['C2H2','C2H6'],coeff:[combustion('C2H2'),combustion('C2H6')]},{type:'oxygenBars',values:[60,126]},{type:'oxygenBars',values:[60,126],sum:186}];
+case 'air':return [{type:'airGrid',percent:20},{type:'airGrid',percent:20,highlight:true,total:300,oxygen:60},{type:'airGrid',percent:20,oxygen:60,total:300,formula:'V(повітря)=V(O₂)/0,20'}];default:return [];}}

@@ -1,0 +1,805 @@
+{
+  "version": 1,
+  "subjects": [
+    {
+      "id": "physics",
+      "title": "Фізика"
+    },
+    {
+      "id": "geometry",
+      "title": "Геометрія"
+    },
+    {
+      "id": "chemistry",
+      "title": "Хімія"
+    },
+    {
+      "id": "ukrainian",
+      "title": "Українська мова"
+    },
+    {
+      "id": "algebra",
+      "title": "Алгебра"
+    },
+    {
+      "id": "english",
+      "title": "Англійська мова"
+    }
+  ],
+  "grades": [
+    {
+      "id": "8",
+      "title": "8 клас"
+    },
+    {
+      "id": "unassigned",
+      "title": "Клас не зазначено"
+    }
+  ],
+  "modules": [
+    {
+      "id": "physics-units",
+      "title": "Величини та одиниці",
+      "type": "Навчальний модуль",
+      "subjectId": "physics",
+      "gradeId": "unassigned",
+      "sectionId": "mechanics",
+      "section": "Механіка",
+      "topicId": "units",
+      "topic": "Величини та одиниці",
+      "storage": "local",
+      "route": "#material/physics-units",
+      "legacy": {
+        "kind": "physics",
+        "id": "units"
+      },
+      "materials": [
+        {
+          "type": "Теорія",
+          "source": "data.js:COURSE.lessons",
+          "id": "units",
+          "count": 4
+        },
+        {
+          "type": "Одиниці та крайні випадки",
+          "source": "app.js:sectionFor",
+          "id": "units",
+          "count": 2
+        },
+        {
+          "type": "Практичні завдання",
+          "source": "data.js:COURSE.practice",
+          "indexes": [
+            0,
+            1,
+            2,
+            6,
+            7,
+            8,
+            9
+          ],
+          "count": 7
+        },
+        {
+          "type": "Мікрозавдання",
+          "source": "deep-learning.js:DEEP.micro",
+          "id": "units",
+          "count": 4
+        },
+        {
+          "type": "Самостійний контроль",
+          "source": "deep-learning.js:DEEP.challenges",
+          "indexes": [
+            0,
+            1
+          ],
+          "count": 2
+        },
+        {
+          "type": "Додаткові вправи",
+          "source": "final-controls.js:RECOVERY",
+          "id": "units",
+          "count": 2
+        }
+      ]
+    },
+    {
+      "id": "physics-lever",
+      "title": "Важіль і момент сили",
+      "type": "Навчальний модуль",
+      "subjectId": "physics",
+      "gradeId": "unassigned",
+      "sectionId": "mechanics",
+      "section": "Механіка",
+      "topicId": "lever",
+      "topic": "Важіль і момент сили",
+      "storage": "local",
+      "route": "#material/physics-lever",
+      "legacy": {
+        "kind": "physics",
+        "id": "lever"
+      },
+      "materials": [
+        {
+          "type": "Теорія",
+          "source": "data.js:COURSE.lessons",
+          "id": "lever",
+          "count": 4
+        },
+        {
+          "type": "Одиниці та крайні випадки",
+          "source": "app.js:sectionFor",
+          "id": "lever",
+          "count": 2
+        },
+        {
+          "type": "Практичні завдання",
+          "source": "data.js:COURSE.practice",
+          "indexes": [
+            5,
+            10,
+            11,
+            12
+          ],
+          "count": 4
+        },
+        {
+          "type": "Мікрозавдання",
+          "source": "deep-learning.js:DEEP.micro",
+          "id": "lever",
+          "count": 3
+        },
+        {
+          "type": "Самостійний контроль",
+          "source": "deep-learning.js:DEEP.challenges",
+          "indexes": [
+            2,
+            3
+          ],
+          "count": 2
+        },
+        {
+          "type": "Додаткові вправи",
+          "source": "final-controls.js:RECOVERY",
+          "id": "lever",
+          "count": 2
+        }
+      ]
+    },
+    {
+      "id": "physics-ramp",
+      "title": "Похила площина",
+      "type": "Навчальний модуль",
+      "subjectId": "physics",
+      "gradeId": "unassigned",
+      "sectionId": "mechanics",
+      "section": "Механіка",
+      "topicId": "ramp",
+      "topic": "Похила площина",
+      "storage": "local",
+      "route": "#material/physics-ramp",
+      "legacy": {
+        "kind": "physics",
+        "id": "ramp"
+      },
+      "materials": [
+        {
+          "type": "Теорія",
+          "source": "data.js:COURSE.lessons",
+          "id": "ramp",
+          "count": 4
+        },
+        {
+          "type": "Одиниці та крайні випадки",
+          "source": "app.js:sectionFor",
+          "id": "ramp",
+          "count": 2
+        },
+        {
+          "type": "Інтерактивна демонстрація",
+          "source": "app.js:renderRamp",
+          "id": "ramp-model",
+          "count": 1
+        },
+        {
+          "type": "Практичні завдання",
+          "source": "data.js:COURSE.practice",
+          "indexes": [
+            3,
+            4,
+            13,
+            14,
+            15,
+            16
+          ],
+          "count": 6
+        },
+        {
+          "type": "Мікрозавдання",
+          "source": "deep-learning.js:DEEP.micro",
+          "id": "ramp",
+          "count": 4
+        },
+        {
+          "type": "Самостійний контроль",
+          "source": "deep-learning.js:DEEP.challenges",
+          "indexes": [
+            4,
+            5
+          ],
+          "count": 2
+        },
+        {
+          "type": "Додаткові вправи",
+          "source": "final-controls.js:RECOVERY",
+          "id": "ramp",
+          "count": 2
+        }
+      ]
+    },
+    {
+      "id": "physics-blocks",
+      "title": "Блоки та виграш у силі",
+      "type": "Навчальний модуль",
+      "subjectId": "physics",
+      "gradeId": "unassigned",
+      "sectionId": "mechanics",
+      "section": "Механіка",
+      "topicId": "blocks",
+      "topic": "Блоки та виграш у силі",
+      "storage": "local",
+      "route": "#material/physics-blocks",
+      "legacy": {
+        "kind": "physics",
+        "id": "blocks"
+      },
+      "materials": [
+        {
+          "type": "Теорія",
+          "source": "data.js:COURSE.lessons",
+          "id": "blocks",
+          "count": 3
+        },
+        {
+          "type": "Одиниці та крайні випадки",
+          "source": "app.js:sectionFor",
+          "id": "blocks",
+          "count": 2
+        },
+        {
+          "type": "Практичні завдання",
+          "source": "data.js:COURSE.practice",
+          "indexes": [
+            17,
+            18
+          ],
+          "count": 2
+        },
+        {
+          "type": "Мікрозавдання",
+          "source": "deep-learning.js:DEEP.micro",
+          "id": "blocks",
+          "count": 3
+        },
+        {
+          "type": "Самостійний контроль",
+          "source": "deep-learning.js:DEEP.challenges",
+          "indexes": [
+            6,
+            7
+          ],
+          "count": 2
+        },
+        {
+          "type": "Додаткові вправи",
+          "source": "final-controls.js:RECOVERY",
+          "id": "blocks",
+          "count": 2
+        }
+      ]
+    },
+    {
+      "id": "physics-work",
+      "title": "Механічна робота",
+      "type": "Навчальний модуль",
+      "subjectId": "physics",
+      "gradeId": "unassigned",
+      "sectionId": "mechanics",
+      "section": "Механіка",
+      "topicId": "work",
+      "topic": "Механічна робота",
+      "storage": "local",
+      "route": "#material/physics-work",
+      "legacy": {
+        "kind": "physics",
+        "id": "work"
+      },
+      "materials": [
+        {
+          "type": "Теорія",
+          "source": "data.js:COURSE.lessons",
+          "id": "work",
+          "count": 4
+        },
+        {
+          "type": "Одиниці та крайні випадки",
+          "source": "app.js:sectionFor",
+          "id": "work",
+          "count": 2
+        },
+        {
+          "type": "Практичні завдання",
+          "source": "data.js:COURSE.practice",
+          "indexes": [
+            19,
+            20,
+            21
+          ],
+          "count": 3
+        },
+        {
+          "type": "Мікрозавдання",
+          "source": "deep-learning.js:DEEP.micro",
+          "id": "work",
+          "count": 4
+        },
+        {
+          "type": "Самостійний контроль",
+          "source": "deep-learning.js:DEEP.challenges",
+          "indexes": [
+            8,
+            9
+          ],
+          "count": 2
+        },
+        {
+          "type": "Додаткові вправи",
+          "source": "final-controls.js:RECOVERY",
+          "id": "work",
+          "count": 2
+        }
+      ]
+    },
+    {
+      "id": "physics-power",
+      "title": "Потужність",
+      "type": "Навчальний модуль",
+      "subjectId": "physics",
+      "gradeId": "unassigned",
+      "sectionId": "mechanics",
+      "section": "Механіка",
+      "topicId": "power",
+      "topic": "Потужність",
+      "storage": "local",
+      "route": "#material/physics-power",
+      "legacy": {
+        "kind": "physics",
+        "id": "power"
+      },
+      "materials": [
+        {
+          "type": "Теорія",
+          "source": "data.js:COURSE.lessons",
+          "id": "power",
+          "count": 3
+        },
+        {
+          "type": "Одиниці та крайні випадки",
+          "source": "app.js:sectionFor",
+          "id": "power",
+          "count": 2
+        },
+        {
+          "type": "Практичні завдання",
+          "source": "data.js:COURSE.practice",
+          "indexes": [
+            22,
+            23
+          ],
+          "count": 2
+        },
+        {
+          "type": "Мікрозавдання",
+          "source": "deep-learning.js:DEEP.micro",
+          "id": "power",
+          "count": 3
+        },
+        {
+          "type": "Самостійний контроль",
+          "source": "deep-learning.js:DEEP.challenges",
+          "indexes": [
+            10,
+            11
+          ],
+          "count": 2
+        },
+        {
+          "type": "Додаткові вправи",
+          "source": "final-controls.js:RECOVERY",
+          "id": "power",
+          "count": 2
+        }
+      ]
+    },
+    {
+      "id": "physics-efficiency",
+      "title": "Корисна робота і ККД",
+      "type": "Навчальний модуль",
+      "subjectId": "physics",
+      "gradeId": "unassigned",
+      "sectionId": "mechanics",
+      "section": "Механіка",
+      "topicId": "efficiency",
+      "topic": "Корисна робота і ККД",
+      "storage": "local",
+      "route": "#material/physics-efficiency",
+      "legacy": {
+        "kind": "physics",
+        "id": "efficiency"
+      },
+      "materials": [
+        {
+          "type": "Теорія",
+          "source": "data.js:COURSE.lessons",
+          "id": "efficiency",
+          "count": 3
+        },
+        {
+          "type": "Одиниці та крайні випадки",
+          "source": "app.js:sectionFor",
+          "id": "efficiency",
+          "count": 2
+        },
+        {
+          "type": "Практичні завдання",
+          "source": "data.js:COURSE.practice",
+          "indexes": [
+            24,
+            25
+          ],
+          "count": 2
+        },
+        {
+          "type": "Мікрозавдання",
+          "source": "deep-learning.js:DEEP.micro",
+          "id": "efficiency",
+          "count": 3
+        },
+        {
+          "type": "Самостійний контроль",
+          "source": "deep-learning.js:DEEP.challenges",
+          "indexes": [
+            12,
+            13
+          ],
+          "count": 2
+        },
+        {
+          "type": "Додаткові вправи",
+          "source": "final-controls.js:RECOVERY",
+          "id": "efficiency",
+          "count": 2
+        }
+      ]
+    },
+    {
+      "id": "physics-energy",
+      "title": "Механічна енергія",
+      "type": "Навчальний модуль",
+      "subjectId": "physics",
+      "gradeId": "unassigned",
+      "sectionId": "mechanics",
+      "section": "Механіка",
+      "topicId": "energy",
+      "topic": "Механічна енергія",
+      "storage": "local",
+      "route": "#material/physics-energy",
+      "legacy": {
+        "kind": "physics",
+        "id": "energy"
+      },
+      "materials": [
+        {
+          "type": "Теорія",
+          "source": "data.js:COURSE.lessons",
+          "id": "energy",
+          "count": 4
+        },
+        {
+          "type": "Одиниці та крайні випадки",
+          "source": "app.js:sectionFor",
+          "id": "energy",
+          "count": 2
+        },
+        {
+          "type": "Практичні завдання",
+          "source": "data.js:COURSE.practice",
+          "indexes": [
+            26,
+            27,
+            28,
+            29
+          ],
+          "count": 4
+        },
+        {
+          "type": "Мікрозавдання",
+          "source": "deep-learning.js:DEEP.micro",
+          "id": "energy",
+          "count": 4
+        },
+        {
+          "type": "Самостійний контроль",
+          "source": "deep-learning.js:DEEP.challenges",
+          "indexes": [
+            14,
+            15
+          ],
+          "count": 2
+        },
+        {
+          "type": "Додаткові вправи",
+          "source": "final-controls.js:RECOVERY",
+          "id": "energy",
+          "count": 2
+        }
+      ]
+    },
+    {
+      "id": "diagnostic-m1",
+      "title": "Діагностична №1 · Варіант 1",
+      "type": "Діагностична робота",
+      "subjectId": "physics",
+      "gradeId": "unassigned",
+      "sectionId": "mechanics",
+      "section": "Механіка",
+      "topicId": "simple-machines",
+      "topic": "Прості механізми",
+      "storage": "local",
+      "route": "#material/diagnostic-m1",
+      "legacy": {
+        "kind": "diagnostic",
+        "id": "m1"
+      },
+      "materials": [
+        {
+          "type": "Діагностичні завдання",
+          "source": "diagnostics.js:DIAGNOSTICS",
+          "id": "m1",
+          "count": 7
+        },
+        {
+          "type": "Оригінал роботи",
+          "source": "assets/mechanics-v1.jpg",
+          "id": "assets/mechanics-v1.jpg",
+          "count": 1
+        }
+      ]
+    },
+    {
+      "id": "diagnostic-m2",
+      "title": "Діагностична №1 · Варіант 2",
+      "type": "Діагностична робота",
+      "subjectId": "physics",
+      "gradeId": "unassigned",
+      "sectionId": "mechanics",
+      "section": "Механіка",
+      "topicId": "simple-machines",
+      "topic": "Прості механізми",
+      "storage": "local",
+      "route": "#material/diagnostic-m2",
+      "legacy": {
+        "kind": "diagnostic",
+        "id": "m2"
+      },
+      "materials": [
+        {
+          "type": "Діагностичні завдання",
+          "source": "diagnostics.js:DIAGNOSTICS",
+          "id": "m2",
+          "count": 7
+        },
+        {
+          "type": "Оригінал роботи",
+          "source": "assets/mechanics-v2.jpg",
+          "id": "assets/mechanics-v2.jpg",
+          "count": 1
+        }
+      ]
+    },
+    {
+      "id": "diagnostic-e1",
+      "title": "Діагностична №2 · Варіант 1",
+      "type": "Діагностична робота",
+      "subjectId": "physics",
+      "gradeId": "unassigned",
+      "sectionId": "mechanics",
+      "section": "Механіка",
+      "topicId": "energy-work",
+      "topic": "Робота, потужність, енергія",
+      "storage": "local",
+      "route": "#material/diagnostic-e1",
+      "legacy": {
+        "kind": "diagnostic",
+        "id": "e1"
+      },
+      "materials": [
+        {
+          "type": "Діагностичні завдання",
+          "source": "diagnostics.js:DIAGNOSTICS",
+          "id": "e1",
+          "count": 9
+        },
+        {
+          "type": "Оригінал роботи",
+          "source": "assets/energy-v1.jpg",
+          "id": "assets/energy-v1.jpg",
+          "count": 1
+        }
+      ]
+    },
+    {
+      "id": "diagnostic-e2",
+      "title": "Діагностична №2 · Варіант 2",
+      "type": "Діагностична робота",
+      "subjectId": "physics",
+      "gradeId": "unassigned",
+      "sectionId": "mechanics",
+      "section": "Механіка",
+      "topicId": "energy-work",
+      "topic": "Робота, потужність, енергія",
+      "storage": "local",
+      "route": "#material/diagnostic-e2",
+      "legacy": {
+        "kind": "diagnostic",
+        "id": "e2"
+      },
+      "materials": [
+        {
+          "type": "Діагностичні завдання",
+          "source": "diagnostics.js:DIAGNOSTICS",
+          "id": "e2",
+          "count": 9
+        },
+        {
+          "type": "Оригінал роботи",
+          "source": "assets/energy-v2.jpg",
+          "id": "assets/energy-v2.jpg",
+          "count": 1
+        }
+      ]
+    },
+    {
+      "id": "euler",
+      "title": "Коло Ейлера: навчись доводити самостійно",
+      "type": "Навчальний маршрут",
+      "subjectId": "geometry",
+      "gradeId": "unassigned",
+      "sectionId": "circles",
+      "section": "Кола та трикутники",
+      "topicId": "euler",
+      "topic": "Коло дев’яти точок",
+      "storage": "local",
+      "route": "#material/euler",
+      "legacy": {
+        "kind": "euler"
+      },
+      "materials": [
+        {
+          "type": "Теорія і обов’язкові кроки",
+          "source": "euler-course.js:stages",
+          "count": 16
+        },
+        {
+          "type": "Інтерактивна демонстрація",
+          "source": "euler-course.js:diagram",
+          "id": "euler-app",
+          "count": 1
+        },
+        {
+          "type": "Письмовий підсумковий доказ",
+          "source": "euler-course.js:stages",
+          "count": 1
+        },
+        {
+          "type": "Додаткові вправи та параметричні варіанти",
+          "source": "euler-course.js:recoveryExamples/extraBank",
+          "count": 30
+        },
+        {
+          "type": "Оригінальні рисунки й доведення",
+          "source": "assets/euler-source-{1..4}.png",
+          "count": 4
+        }
+      ]
+    },
+    {
+      "id": "module303",
+      "title": "Вписані кути та дуги · задача №303",
+      "type": "Навчальний модуль з підсумковою задачею",
+      "subjectId": "geometry",
+      "gradeId": "8",
+      "sectionId": "circles",
+      "section": "Кола та трикутники",
+      "topicId": "inscribed",
+      "topic": "Вписані кути та дуги",
+      "storage": "server",
+      "route": "#module303",
+      "runtime": {
+        "kind": "sequence",
+        "current": "303.2",
+        "versions": [
+          {
+            "version": "303.1",
+            "lesson": "server/module303/lesson.mjs",
+            "scenes": "server/module303/scenes.mjs"
+          },
+          {
+            "version": "303.2",
+            "lesson": "server/module303/lesson-v2.mjs",
+            "scenes": "server/module303/scenes-v2.mjs"
+          }
+        ]
+      },
+      "materials": [
+        {
+          "type": "Теорія, покрокові рисунки, завдання, корекція і фінал",
+          "source": "server/module303/lesson-v2.mjs,scenes-v2.mjs",
+          "count": 13,
+          "version": "303.2"
+        },
+        {
+          "type": "Збережена попередня версія для початих блоків",
+          "source": "server/module303/lesson.mjs,scenes.mjs",
+          "version": "303.1"
+        }
+      ]
+    },
+    {
+      "id": "chem-combustion-7",
+      "title": "Підготовка до задачі №7",
+      "type": "Діагностика та навчальний модуль",
+      "subjectId": "chemistry",
+      "gradeId": "8",
+      "sectionId": "reactions-calculations",
+      "section": "Хімічні реакції та розрахунки",
+      "topicId": "combustion",
+      "topic": "Горіння вуглеводнів",
+      "storage": "server",
+      "route": "#module/chem-combustion-7",
+      "runtime": {
+        "kind": "diagnostic",
+        "current": "chem7.1",
+        "versions": [
+          {
+            "version": "chem7.1",
+            "lesson": "server/chem7/lesson.mjs",
+            "scenes": "server/chem7/scenes.mjs"
+          }
+        ]
+      },
+      "materials": [
+        {
+          "type": "Вхідна діагностика",
+          "source": "server/chem7/lesson.mjs:diagnostics",
+          "count": 6
+        },
+        {
+          "type": "Теорія, покрокові схеми та практичні навички",
+          "source": "server/chem7/lesson.mjs,scenes.mjs",
+          "count": 7
+        },
+        {
+          "type": "Самостійна підсумкова задача",
+          "source": "server/chem7/lesson.mjs:original",
+          "count": 1
+        },
+        {
+          "type": "Додаткові вправи",
+          "source": "server/chem7/lesson.mjs:generate",
+          "count": 30
+        }
+      ]
+    }
+  ]
+}

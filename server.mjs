@@ -10,23 +10,26 @@ import * as latest from './server/module303/lesson-v2.mjs';
 import { scenes as legacyScenes } from './server/module303/scenes.mjs';
 import { scenes as latestScenes } from './server/module303/scenes-v2.mjs';
 import { createStore } from './server/store.mjs';
+import { moduleStore } from './server/module-store.mjs';
+import { catalog,runtime,publicCatalog,progressSummary } from './server/catalog.mjs';
+import { startDiagnostic,answerDiagnosticModule,nextDiagnosticModule } from './server/chem7/progression.mjs';
 
 const root=dirname(fileURLToPath(import.meta.url));
 const dbPath=resolve(process.env.DATA_PATH || join(root,'runtime','module303.sqlite'));
-const store=await createStore(dbPath);
+const store=moduleStore(await createStore(dbPath));
 const hash=s=>createHash('sha256').update(s).digest('hex');
 const token=()=>randomBytes(32).toString('hex');
 const fail=(status,message)=>{throw Object.assign(new Error(message),{status})};
 const {profiles,start,submit,teacherOverride,publicQuestion}=legacy;
-const contents=new Map([[legacy.version,{...legacy,scenes:legacyScenes}],[latest.version,{...latest,scenes:latestScenes}]]);
-function contentFor(state){const content=contents.get(state.contentVersion||legacy.version);if(!content)fail(409,'Невідома версія навчального блоку. Потрібна перевірка викладача.');return content}
-function fresh(block=0){const s=start(block,latest.blocks);s.contentVersion=latest.version;s.cycle=randomUUID();s.queue=s.queue.map(item=>({...item,instanceId:randomUUID(),question:latest.generate(item.skill,item.index)}));return s}
-const getProgress=profile=>store.read(profile);
-const ensureProgress=profile=>store.init(profile,fresh(),latest.version);
+function contentFor(state){const content=runtime.get(state.moduleId||'module303')?.versions.get(state.contentVersion||legacy.version);if(!content)fail(409,'Невідома версія навчального блоку. Потрібна перевірка викладача.');return content}
+function fresh(block=0,moduleId='module303'){const entry=runtime.get(moduleId),c=entry.current;if(entry.runtime.kind==='diagnostic')return startDiagnostic(c);const s=start(block,c.blocks);s.contentVersion=c.version;if(moduleId!=='module303')s.moduleId=moduleId;s.cycle=randomUUID();s.queue=s.queue.map(item=>({...item,instanceId:randomUUID(),question:c.generate(item.skill,item.index)}));return s}
+const getProgress=(profile,moduleId='module303')=>store.read(profile,moduleId);
+const ensureProgress=(profile,moduleId='module303')=>store.init(profile,fresh(0,moduleId),runtime.get(moduleId).current.version,moduleId);
 function publicState(profile,p){
  const s=p.state,c=contentFor(s),b=c.blocks[s.block],item=s.queue[0];
- return {profile,version:c.version,revision:p.revision,cycle:s.cycle,block:s.block,blockCount:c.blocks.length,title:b.title,theory:b.theory,
-   scenes:c.scenes[b.id],final:b.id==='final',status:s.status,remaining:s.queue.length,errors:s.errors,feedback:s.lastFeedback||null,
+ const entry=runtime.get(s.moduleId||'module303'),diagnostic=s.phase==='diagnostic';
+ return {profile,moduleId:entry.id,moduleName:entry.title,subjectId:entry.subjectId,version:c.version,revision:p.revision,cycle:s.cycle,block:s.block,blockCount:c.blocks.length,title:diagnostic?'Вхідна діагностика':b.title,theory:diagnostic?[]:Array.isArray(b.theory)?b.theory:[b.theory].filter(Boolean),why:diagnostic?'Визначимо, що вже засвоєно, щоб пропустити знайомі блоки.':b.why||'',phase:s.phase||'practice',progress:progressSummary(s,c.blocks.length,c.blocks),sceneLabels:b.steps||[],
+   scenes:diagnostic?[]:typeof c.scenes==='function'?c.scenes(b.id):c.scenes[b.id],reference:diagnostic||b.id==='final'?null:c.reference,blockMap:c.blocks.map((x,i)=>({title:x.title,status:s.skippedBlocks?.includes(i)?'skipped':s.waivedBlocks?.includes(i)?'waived':s.completedBlocks?.includes(i)||i<s.block?'completed':i===s.block?'current':'pending'})),pendingPractice:Object.values(s.pending||{}).reduce((n,x)=>n+x,0),final:b.id==='final'&&!diagnostic,status:s.status,remaining:s.queue.length,errors:s.errors,feedback:s.lastFeedback||null,
    waived:s.waived||0,needsReview:!!s.needsReview,question:item?{...publicQuestion(item.question||c.generate(item.skill,item.index)),id:item.instanceId}:null};
 }
 async function session(req,res){
@@ -43,16 +46,16 @@ async function body(req){
  if(req.body!==undefined){const text=typeof req.body==='string'?req.body:JSON.stringify(req.body);if(Buffer.byteLength(text)>16384)fail(413,'Запит завеликий.');try{return JSON.parse(text)}catch{fail(400,'Некоректний JSON.')}}
  let text='';for await(const chunk of req){text+=chunk;if(Buffer.byteLength(text)>16384)fail(413,'Запит завеликий.')}try{return JSON.parse(text)}catch{fail(400,'Некоректний JSON.')}
 }
-async function mutate(profile,body,kind,fn){
+async function mutate(profile,body,kind,fn,moduleId='module303'){
  if(typeof body.requestId!=='string'||! /^[a-zA-Z0-9-]{16,80}$/.test(body.requestId))fail(400,'Потрібен ідентифікатор запиту.');
- const signature=hash(JSON.stringify({kind,questionId:body.questionId,cycle:body.cycle,revision:body.revision,answer:body.answer}));
-   const old=await store.previous(profile,body.requestId);
-   if(old){if(old.signature!==signature)fail(409,'Ідентифікатор уже використано іншим запитом.');return publicState(profile,await getProgress(profile))}
-   const p=await getProgress(profile);if(!p||body.revision!==p.revision||body.cycle!==p.state.cycle)fail(409,'Стан змінився. Оновіть урок.');
+ const signature=hash(JSON.stringify({kind,questionId:body.questionId,cycle:body.cycle,revision:body.revision,answer:body.answer,...(moduleId==='module303'?{}:{moduleId})}));
+   const old=await store.previous(profile,body.requestId,moduleId);
+   if(old){if(old.signature!==signature)fail(409,'Ідентифікатор уже використано іншим запитом.');return publicState(profile,await getProgress(profile,moduleId))}
+   const p=await getProgress(profile,moduleId);if(!p||body.revision!==p.revision||body.cycle!==p.state.cycle)fail(409,'Стан змінився. Оновіть урок.');
    const {state,event}=fn(p.state);
-   return publicState(profile,await store.commit(profile,body,kind,state,{signature,version:contentFor(p.state).version,cycle:p.state.cycle,block:p.state.block,...event},signature));
+   return publicState(profile,await store.commit(profile,body,kind,state,{signature,version:contentFor(p.state).version,cycle:p.state.cycle,block:p.state.block,...(moduleId==='module303'?{}:{moduleId,phase:p.state.phase}),...event},signature,moduleId));
 }
-const allowed=new Set(['index.html','styles.css','app.js','data.js','diagnostics.js','deep-learning.js','upgrade.js','final-controls.js','subjects.js','euler-course.js','parent-tools.js','module303.js','module303-diagram.js','module303.css']);
+const allowed=new Set(['index.html','styles.css','app.js','data.js','diagnostics.js','deep-learning.js','upgrade.js','final-controls.js','subjects.js','euler-course.js','parent-tools.js','module303.js','module303-diagram.js','module303.css','platform.js','platform-model.js','platform.css','chem-diagram.js','legacy-catalog.js']);
 const types={html:'text/html; charset=utf-8',js:'text/javascript; charset=utf-8',css:'text/css; charset=utf-8',png:'image/png',jpg:'image/jpeg'};
 export default async function handler(req,res){
  res.setHeader('X-Content-Type-Options','nosniff');res.setHeader('Referrer-Policy','same-origin');res.setHeader('X-Frame-Options','DENY');
@@ -65,8 +68,14 @@ export default async function handler(req,res){
     if(req.headers.origin!==expected||req.headers['x-csrf-token']!==s.csrf||!req.headers['content-type']?.startsWith('application/json'))fail(403,'Запит не дозволено.');
    }
    if(path==='/api/session'&&req.method==='GET')return json(res,200,{csrf:s.csrf,profile:s.profile,profiles,admin:s.admin_until>Date.now()});
+   if(path==='/api/catalog'&&req.method==='GET'){
+    const progress=[];
+    if(s.profile)for(const m of runtime.values()){try{const p=await getProgress(s.profile,m.id);progress.push({moduleId:m.id,available:true,...(p?{...progressSummary(p.state,contentFor(p.state).blocks.length,contentFor(p.state).blocks),lastActivity:await store.lastActivity(s.profile,m.id)}:{status:'not_started',percent:0,lastActivity:null})})}catch(e){if(e.status!==503)throw e;progress.push({moduleId:m.id,available:false,status:'unavailable',message:e.message})}}
+    return json(res,200,{...publicCatalog(),profile:s.profile,progress});
+   }
+   const moduleId=url.searchParams.get('module')||'module303';if(!runtime.has(moduleId))fail(404,'Невідомий навчальний модуль.');
    if(path==='/api/profile'&&req.method==='POST'){
-    const b=await body(req);if(!profiles.includes(b.profile))fail(400,'Невідомий профіль.');const p=await ensureProgress(b.profile);await store.updateSession(s.id,{profile:b.profile});return json(res,200,publicState(b.profile,p));
+    const b=await body(req);if(!profiles.includes(b.profile))fail(400,'Невідомий профіль.');if(url.searchParams.get('selectOnly')==='1'){await store.updateSession(s.id,{profile:b.profile});return json(res,200,{profile:b.profile})}const p=await ensureProgress(b.profile,moduleId);await store.updateSession(s.id,{profile:b.profile});return json(res,200,publicState(b.profile,p));
    }
    if(path==='/api/admin/login'&&req.method==='POST'){
     const ip=process.env.VERCEL?req.headers['x-vercel-forwarded-for']||'unknown':req.socket.remoteAddress||'local';
@@ -78,37 +87,37 @@ export default async function handler(req,res){
    }
    if(path==='/api/admin/logout'&&req.method==='POST'){await store.updateSession(s.id,{admin_until:0});return json(res,200,{ok:true})}
    if(path==='/api/admin/report'&&req.method==='GET'){
-    checkAdmin(s);const report=await Promise.all(profiles.map(async profile=>{const p=await getProgress(profile);return {profile,current:p?publicState(profile,p):null,history:await store.history(profile)}}));return json(res,200,{report});
+    checkAdmin(s);const report=[];for(const m of catalog.modules){if(url.searchParams.get('subject')&&m.subjectId!==url.searchParams.get('subject')||url.searchParams.get('moduleFilter')&&m.id!==url.searchParams.get('moduleFilter'))continue;if(m.storage==='local'){if(url.searchParams.get('subject')||url.searchParams.get('moduleFilter'))report.push({profile:'—',moduleId:m.id,moduleName:m.title,current:null,history:[],local:true,error:'Локальний модуль: серверної історії та поділу A/S/V немає.'});continue}for(const profile of profiles){if(url.searchParams.get('profile')&&profile!==url.searchParams.get('profile'))continue;try{const p=await getProgress(profile,m.id);report.push({profile,moduleId:m.id,moduleName:m.title,subjectId:m.subjectId,current:p?publicState(profile,p):null,history:await store.history(profile,m.id)})}catch(e){if(e.status!==503)throw e;report.push({profile,moduleId:m.id,moduleName:m.title,error:e.message,current:null,history:[]})}}}return json(res,200,{report,subjects:catalog.subjects,modules:catalog.modules.map(m=>({id:m.id,title:m.title,subjectId:m.subjectId,storage:m.storage}))});
    }
    if(path==='/api/admin/override'&&req.method==='POST'){
     checkAdmin(s);const b=await body(req);if(!profiles.includes(b.profile))fail(400,'Невідомий профіль.');
-    const result=await mutate(b.profile,b,'override',st=>({state:teacherOverride(st,true),event:{teacherSession:s.id,waived:st.queue,attempts:st.attempts}}));return json(res,200,result);
+    const target=b.moduleId||moduleId;if(!runtime.has(target))fail(404,'Невідомий модуль.');const result=await mutate(b.profile,b,'override',st=>({state:teacherOverride(st,true),event:{teacherSession:s.id,waived:st.queue,attempts:st.attempts}}),target);return json(res,200,result);
    }
-   if(path==='/api/state'&&req.method==='GET'){if(!s.profile)fail(403,'Оберіть профіль.');return json(res,200,publicState(s.profile,await ensureProgress(s.profile)))}
+   if(path==='/api/state'&&req.method==='GET'){if(!s.profile)fail(403,'Оберіть профіль.');return json(res,200,publicState(s.profile,await ensureProgress(s.profile,moduleId)))}
    if(path==='/api/answer'&&req.method==='POST'){
     if(!s.profile)fail(403,'Оберіть профіль.');await limited('answer:'+s.id,120,60000);const b=await body(req);
     const result=await mutate(s.profile,b,'answer',st=>{
      const item=st.queue[0];if(st.status!=='active'||!item||b.questionId!==item.instanceId)fail(409,'Це не поточне завдання.');
-     if(st.needsReview)fail(409,'Спочатку перегляньте пояснення після п’ятої помилки.');
+     if(st.needsReview)fail(409,'Спочатку перегляньте пояснення після серії помилок.');
      const c=contentFor(st),q=c.generate(item.skill,item.index);
      // JSONB may reorder object keys; compare all values and array order, not JSON text.
      if(item.question&&!isDeepStrictEqual(item.question,q))fail(409,'Версія завдання змінилася. Потрібна перевірка викладача.');
      if(!(['string','number'].includes(typeof b.answer)||(Array.isArray(b.answer)&&b.answer.length<=8&&b.answer.every(x=>['string','number'].includes(typeof x)))))fail(400,'Некоректна відповідь.');
      const normalize=x=>typeof x==='string'?x.trim().replace(',','.'):x;
      const answer=c.version===latest.version&&q.mode!=='multi_select'?(Array.isArray(b.answer)?b.answer.map(normalize):normalize(b.answer)):b.answer;
-     const next=submit(st,answer,b.requestId,c.generate,c.grade);next.contentVersion=c.version;next.queue=next.queue.map(x=>({...x,instanceId:x.instanceId===item.instanceId||!x.instanceId?randomUUID():x.instanceId,question:x.question||c.generate(x.skill,x.index)}));
+     const next=runtime.get(moduleId).runtime.kind==='diagnostic'?answerDiagnosticModule(st,answer,b.requestId,c):submit(st,answer,b.requestId,c.generate,c.grade);next.contentVersion=c.version;next.queue=next.queue.map(x=>({...x,instanceId:x.instanceId===item.instanceId||!x.instanceId?randomUUID():x.instanceId,question:x.question||c.generate(x.skill,x.index)}));
      next.needsReview=!!next.lastFeedback?.review;
      next.lastFeedback={...(next.lastFeedback||{}),correct:next.attempts.at(-1).correct,message:q.feedback,added:next.lastFeedback?.added||0,review:next.lastFeedback?.review||false};
      return {state:next,event:{instanceId:item.instanceId,question:publicQuestion(q),attempt:next.attempts.at(-1),submittedAnswer:b.answer,remaining:next.queue.length,errors:next.errors}};
-    });return json(res,200,result);
+    },moduleId);return json(res,200,result);
    }
    if(path==='/api/review'&&req.method==='POST'){
     if(!s.profile)fail(403,'Оберіть профіль.');const b=await body(req);
-    return json(res,200,await mutate(s.profile,b,'review',st=>{if(st.status!=='active'||!st.needsReview)fail(409,'Перегляд не потрібен.');return {state:{...st,needsReview:false},event:{errors:st.errors,remaining:st.queue.length}}}));
+    return json(res,200,await mutate(s.profile,b,'review',st=>{if(!['active','passed'].includes(st.status)||!st.needsReview)fail(409,'Перегляд не потрібен.');return {state:{...st,needsReview:false,...(st.phase==='diagnostic'||st.errorsBySkill?{streak:0}:{})},event:{errors:st.errors,remaining:st.queue.length}}},moduleId));
    }
    if(path==='/api/next'&&req.method==='POST'){
     if(!s.profile)fail(403,'Оберіть профіль.');const b=await body(req);
-    return json(res,200,await mutate(s.profile,b,'advance',st=>{if(!['passed','teacher_override'].includes(st.status)||st.queue.length||st.block===contentFor(st).blocks.length-1)fail(409,'Спочатку завершіть поточний блок.');return {state:fresh(st.block+1),event:{from:st.block,to:st.block+1,nextVersion:latest.version}}}));
+    return json(res,200,await mutate(s.profile,b,'advance',st=>{if(!['passed','teacher_override'].includes(st.status)||st.queue.length||st.needsReview&&st.status!=='teacher_override'||st.block===contentFor(st).blocks.length-1)fail(409,'Спочатку завершіть поточний блок і перегляньте пояснення.');const next=runtime.get(moduleId).runtime.kind==='diagnostic'?nextDiagnosticModule(st,contentFor(st)):fresh(st.block+1,moduleId);return {state:next,event:{from:st.block,to:next.block,nextVersion:next.contentVersion,skippedBlocks:next.skippedBlocks||[]}}},moduleId));
    }
    fail(404,'Такої операції немає.');
   }
