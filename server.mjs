@@ -85,7 +85,7 @@ export default async function handler(req,res){
     const result=await mutate(s.profile,b,'answer',st=>{
      const item=st.queue[0];if(st.status!=='active'||!item||b.questionId!==item.instanceId)fail(409,'Це не поточне завдання.');
      if(st.needsReview)fail(409,'Спочатку перегляньте пояснення після п’ятої помилки.');
-          // JSONB may reorder object keys; compare all values and array order, not JSON text.
+     // JSONB may reorder object keys; compare all values and array order, not JSON text.
      if(item.question&&!isDeepStrictEqual(item.question,generate(item.skill,item.index)))fail(409,'Версія завдання змінилася. Потрібна перевірка викладача.');
      if(!(['string','number'].includes(typeof b.answer)||(Array.isArray(b.answer)&&b.answer.length===3&&b.answer.every(x=>['string','number'].includes(typeof x)))))fail(400,'Некоректна відповідь.');
      const next=submit(st,b.answer,b.requestId);next.queue=next.queue.map(x=>({...x,instanceId:x.instanceId===item.instanceId||!x.instanceId?randomUUID():x.instanceId,question:x.question||generate(x.skill,x.index)}));

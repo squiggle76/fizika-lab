@@ -10,6 +10,42 @@ import { DatabaseSync } from 'node:sqlite';
 import { generate } from '../server/module303/lesson.mjs';
 import { diagram,arcPath } from '../module303-diagram.js';
 
+test('JSONB key ordering preserves question identity; actual changes remain blocked',async()=>{
+ const dir=await mkdtemp(join(tmpdir(),'module303-jsonb-')),dbPath=join(dir,'test.sqlite');
+ const proc=spawn(process.execPath,['server.mjs'],{cwd:new URL('..',import.meta.url),env:{...process.env,VERCEL:'',SUPABASE_URL:'',SUPABASE_SECRET_KEY:'',SUPABASE_SERVICE_ROLE_KEY:'',DATA_PATH:dbPath,PORT:'0',PUBLIC_ORIGIN:''},stdio:['ignore','pipe','pipe']});
+ let origin,out='';
+ try{
+  await new Promise((resolve,reject)=>{const timer=setTimeout(()=>reject(Error('server did not start')),10000);proc.stdout.on('data',chunk=>{out+=chunk;if(out.includes('Module303 preview:')){origin=out.match(/http:\/\/[^\s]+/)[0];clearTimeout(timer);resolve()}});proc.once('exit',code=>{clearTimeout(timer);reject(Error('server exited '+code))})});
+  const res=await fetch(origin+'/api/session'),session=await res.json(),cookie=res.headers.get('set-cookie').split(';')[0];
+  const call=async(path,data)=>{const r=await fetch(origin+'/api/'+path,{method:data===undefined?'GET':'POST',headers:{Cookie:cookie,Origin:origin,...(data===undefined?{}:{'Content-Type':'application/json','X-CSRF-Token':session.csrf})},body:data===undefined?undefined:JSON.stringify(data)});return {status:r.status,body:await r.json()}};
+  let state=(await call('profile',{profile:'A'})).body;
+  const originalId=state.question.id,originalCycle=state.cycle;
+  const db=new DatabaseSync(dbPath);
+  try{
+   const reorder=v=>Array.isArray(v)?v.map(reorder):v&&typeof v==='object'?Object.fromEntries(Object.keys(v).reverse().map(k=>[k,reorder(v[k])])):v;
+   const snapshot=()=>JSON.parse(db.prepare("SELECT state FROM progress WHERE profile='A'").get().state);
+   const persist=s=>db.prepare("UPDATE progress SET revision=revision+1,state=? WHERE profile='A'").run(JSON.stringify(s));
+   persist(reorder(snapshot()));
+   state=(await call('state')).body;
+   assert.equal(state.question.id,originalId);assert.equal(state.cycle,originalCycle);assert.equal(state.version,'303.1');
+   const reply=await call('answer',{revision:state.revision,cycle:state.cycle,questionId:state.question.id,answer:'3',requestId:randomUUID()});
+   assert.equal(reply.status,200,JSON.stringify(reply.body));state=reply.body;
+   assert.equal(state.feedback.correct,true);assert.equal(state.remaining,1);
+   const baseline=snapshot();
+   for(const change of [q=>q.answer='yes-changed',q=>q.id='recognize:999',q=>q.diagram.points.A=999,q=>q.diagram.edges.reverse(),q=>q.extra='unexpected']){
+    const changed=structuredClone(baseline);change(changed.queue[0].question);persist(changed);state=(await call('state')).body;
+    const bad=await call('answer',{revision:state.revision,cycle:state.cycle,questionId:state.question.id,answer:'yes',requestId:randomUUID()});
+    assert.equal(bad.status,409);assert.match(bad.body.error,/Версія завдання/);
+    assert.equal(db.prepare("SELECT count(*) n FROM events WHERE kind='answer'").get().n,1);
+   }
+   persist(reorder(baseline));state=(await call('state')).body;
+   const second=await call('answer',{revision:state.revision,cycle:state.cycle,questionId:state.question.id,answer:'yes',requestId:randomUUID()});
+   assert.equal(second.status,200);assert.equal(second.body.status,'passed');assert.equal(second.body.remaining,0);
+   assert.equal(db.prepare("SELECT count(*) n FROM events WHERE kind='answer'").get().n,2);
+  }finally{db.close()}
+ }finally{if(proc.exitCode===null){const exited=once(proc,'exit');proc.kill();await exited}}
+});
+
 test('HTTP integration: sessions, grading, persistence, atomic history, profiles and teacher',async()=>{
  const dir=await mkdtemp(join(tmpdir(),'module303-test-')),dbPath=join(dir,'test.sqlite'),pin=randomUUID();
  let proc,origin;
