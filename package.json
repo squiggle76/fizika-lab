@@ -1,0 +1,10 @@
+{
+  "name": "fizika-lab-module303-pilot",
+  "private": true,
+  "type": "module",
+  "engines": { "node": "24.x" },
+  "scripts": {
+    "start": "node server.mjs",
+    "test": "node server/module303/test.mjs && node --test tests/*.test.mjs"
+  }
+}
