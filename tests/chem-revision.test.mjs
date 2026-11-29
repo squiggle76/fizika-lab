@@ -42,7 +42,7 @@ test('revision uses saved tasks, preserves debt/IDs and counts consecutive error
  state=submit(state,[]);
  assert.equal(state.lastFeedback.errorNumber,1);
  assert.equal(state.lastFeedback.explanation.mode,'worked');
- assert.equal(state.lastFeedback.added,5);
+ assert.equal(state.lastFeedback.added,1);
 });
 
 test('prepared articles, formulas and every feedback mode render complete chemistry without malformed values',()=>{

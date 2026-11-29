@@ -81,6 +81,6 @@ test('teacher restart: PIN, archived cycles, isolation, empty queue, stale reque
   await ok('admin/logout',{});assert.equal((await call('admin/restart',{...meta(current),profile:'A',moduleId:chem},chem)).status,403);
   assert.equal((await call('reset',{},chem)).status,404);
   assert.throws(()=>db.exec('DELETE FROM events'),/append-only/);assert.throws(()=>db.exec('DELETE FROM learning_events'),/append-only/);
-  const source=await readFile(new URL('../module303.js',import.meta.url),'utf8');assert.match(source,/Почати урок заново/);assert.match(source,/Код викладача/);assert.match(source,/Викладач: пропустити блок/);assert(!source.includes(pin));
+  const source=await readFile(new URL('../module303.js',import.meta.url),'utf8');assert.match(source,/Почати урок заново/);assert.match(source,/Код викладача/);assert.match(source,/Пропуск викладачем/);assert(!source.includes(pin));
  }finally{db?.close();if(proc?.exitCode===null)await stop()}
 });

@@ -2,7 +2,7 @@
   "version": 2,
   "builds": [
     { "src": "api/index.mjs", "use": "@vercel/node", "config": {
-      "includeFiles": ["index.html", "*.js", "*.css", "assets/**", "server/**"]
+      "includeFiles": ["index.html", "textbook.mjs", "textbook-view.mjs", "*.js", "*.css", "assets/**", "server/**"]
     } }
   ],
   "routes": [{ "src": "/(.*)", "dest": "/api/index.mjs" }]

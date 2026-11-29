@@ -15,7 +15,8 @@ export function answerDiagnosticModule(st,value,id,c){
  if(s.phase==='diagnostic')s.diagnostics[source]={correct,requestId:id};
  if(!correct){
   s.errors++;s.errorsBySkill[source]=(s.errorsBySkill[source]||0)+1;s.streak++;
-  const added=c.debtForError(s.errorsBySkill[source]);s.lastFeedback={correct:false,added,message:q.feedback,review:s.streak>=3};s.needsReview=s.streak>=3;
+  let consecutive=0;for(const attempt of [...s.attempts].reverse()){if((attempt.sourceSkill||attempt.skill)!==source)continue;if(attempt.correct)break;consecutive++}
+  const added=c.debtForError(consecutive);s.lastFeedback={correct:false,added,message:q.feedback,review:s.streak>=3};s.needsReview=s.streak>=3;
   if(s.phase==='diagnostic')s.pending[source]=(s.pending[source]||0)+added;
   else {for(let i=0;i<added;i++)s.queue.push(allocate(s,c,c.remediationSkill(source)));if(source==='original')s.queue.push({...item,instanceId:randomUUID()})}
  }else s.streak=0;

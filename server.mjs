@@ -23,16 +23,17 @@ const token=()=>randomBytes(32).toString('hex');
 const fail=(status,message)=>{throw Object.assign(new Error(message),{status})};
 const {profiles,start,submit,teacherOverride,publicQuestion}=legacy;
 function contentFor(state){const content=runtime.get(state.moduleId||'module303')?.versions.get(state.contentVersion||legacy.version);if(!content)fail(409,'Невідома версія навчального блоку. Потрібна перевірка викладача.');return content}
-function fresh(block=0,moduleId='module303'){const entry=runtime.get(moduleId),c=entry.current;if(entry.runtime.kind==='diagnostic')return startDiagnostic(c);const s=start(block,c.blocks);s.contentVersion=c.version;if(moduleId!=='module303')s.moduleId=moduleId;s.cycle=randomUUID();s.queue=s.queue.map(item=>({...item,instanceId:randomUUID(),question:c.generate(item.skill,item.index)}));return s}
+function fresh(block=0,moduleId='module303'){const entry=runtime.get(moduleId),c=entry.current;if(entry.runtime.kind==='diagnostic')return {...startDiagnostic(c),textbookFlow:true,textbookOpened:[]};const s=start(block,c.blocks);s.contentVersion=c.version;if(moduleId!=='module303')s.moduleId=moduleId;s.cycle=randomUUID();s.queue=s.queue.map(item=>({...item,instanceId:randomUUID(),question:c.generate(item.skill,item.index)}));return s}
 const getProgress=(profile,moduleId='module303')=>store.read(profile,moduleId);
 const ensureProgress=(profile,moduleId='module303')=>store.init(profile,fresh(0,moduleId),runtime.get(moduleId).current.version,moduleId);
 function publicState(profile,p){
  const s=p.state,c=contentFor(s),b=c.blocks[s.block],item=s.queue[0];
  const entry=runtime.get(s.moduleId||'module303'),diagnostic=s.phase==='diagnostic';
  const chemistry=entry.id==='chem-combustion-7',explanationPending=chemistry&&s.needsReview&&!!s.lastFeedback?.explanation;
+ const textbookRequired=chemistry&&b.id!=='final'&&['active','not_started'].includes(s.status)&&!s.needsReview&&((s.textbookFlow&&!s.textbookOpened?.includes(s.block)&&!(diagnostic&&s.diagnosticSelected))||(diagnostic&&!s.attempts.length&&!s.textbookOpened?.includes(0)));
  return {profile,runId:s.runId||'legacy',moduleId:entry.id,moduleName:entry.title,subjectId:entry.subjectId,version:c.version,revision:p.revision,cycle:s.cycle,block:s.block,blockCount:c.blocks.length,title:diagnostic?'Вхідна діагностика':b.title,theory:diagnostic?[]:Array.isArray(b.theory)?b.theory:[b.theory].filter(Boolean),why:diagnostic?'Визначимо, що вже засвоєно, щоб пропустити знайомі блоки.':b.why||'',phase:s.phase||'practice',progress:progressSummary(s,c.blocks.length,c.blocks),sceneLabels:b.steps||[],
    scenes:diagnostic?[]:typeof c.scenes==='function'?c.scenes(b.id):c.scenes[b.id],reference:diagnostic||b.id==='final'?null:chemistry?{...c.reference,entries:referenceEntries}:c.reference,...(chemistry?{article:!diagnostic&&b.id!=='final'?chemArticles[b.id]||null:null}:{}),blockMap:c.blocks.map((x,i)=>({title:x.title,status:s.skippedBlocks?.includes(i)?'skipped':s.waivedBlocks?.includes(i)?'waived':s.completedBlocks?.includes(i)||i<s.block?'completed':i===s.block?'current':'pending'})),pendingPractice:Object.values(s.pending||{}).reduce((n,x)=>n+x,0),final:b.id==='final'&&!diagnostic,status:s.status,remaining:s.queue.length,errors:s.errors,feedback:s.lastFeedback||null,
-   waived:s.waived||0,needsReview:!!s.needsReview,question:item&&!explanationPending?{...publicQuestion(item.question||c.generate(item.skill,item.index)),id:item.instanceId}:null};
+   ...(chemistry?{textbookRequired,textbookBlock:b.id,diagnosticOptional:diagnostic&&!s.attempts.length}:{}),waived:s.waived||0,needsReview:!!s.needsReview,question:item&&!explanationPending?{...publicQuestion(item.question||c.generate(item.skill,item.index)),id:item.instanceId}:null};
 }
 async function session(req,res){
  const id=(req.headers.cookie||'').split(';').map(x=>x.trim()).find(x=>x.startsWith('lab303='))?.slice(7);
@@ -57,8 +58,8 @@ async function mutate(profile,body,kind,fn,moduleId='module303'){
    const {state,event}=fn(p.state);if(p.state.runId)state.runId=p.state.runId;
    return publicState(profile,await store.commit(profile,body,kind,state,{signature,version:contentFor(p.state).version,cycle:p.state.cycle,runId:p.state.runId||'legacy',block:p.state.block,...(moduleId==='module303'?{}:{moduleId,phase:p.state.phase}),...event},signature,moduleId));
 }
-const allowed=new Set(['index.html','styles.css','app.js','data.js','diagnostics.js','deep-learning.js','upgrade.js','final-controls.js','subjects.js','euler-course.js','parent-tools.js','module303.js','module303-diagram.js','module303.css','platform.js','platform-model.js','platform.css','chem-diagram.js','legacy-catalog.js']);
-const types={html:'text/html; charset=utf-8',js:'text/javascript; charset=utf-8',css:'text/css; charset=utf-8',png:'image/png',jpg:'image/jpeg'};
+const allowed=new Set(['index.html','styles.css','app.js','data.js','diagnostics.js','deep-learning.js','upgrade.js','final-controls.js','subjects.js','euler-course.js','parent-tools.js','module303.js','module303-diagram.js','module303.css','platform.js','platform-model.js','platform.css','chem-diagram.js','legacy-catalog.js','textbook.mjs','textbook-view.mjs']);
+const types={html:'text/html; charset=utf-8',js:'text/javascript; charset=utf-8',mjs:'text/javascript; charset=utf-8',css:'text/css; charset=utf-8',png:'image/png',jpg:'image/jpeg'};
 export default async function handler(req,res){
  res.setHeader('X-Content-Type-Options','nosniff');res.setHeader('Referrer-Policy','same-origin');res.setHeader('X-Frame-Options','DENY');
  try{
@@ -100,6 +101,16 @@ export default async function handler(req,res){
     if(!s.profile)fail(403,'Оберіть профіль.');const b=await body(req);
     return json(res,200,await mutate(s.profile,b,'start',st=>{if(st.status!=='not_started')fail(409,'Урок уже розпочато.');const next=fresh(0,moduleId);next.cycle=st.cycle;return {state:next,event:{action:'resume_new_run'}}},moduleId));
    }
+   if(path==='/api/textbook/continue'&&req.method==='POST'){
+    if(!s.profile)fail(403,'Оберіть профіль.');const b=await body(req);
+    return json(res,200,await mutate(s.profile,b,'review',st=>{
+     if(moduleId!=='chem-combustion-7'||st.needsReview||st.status!=='active'||contentFor(st).blocks[st.block].id==='final')fail(409,'Поверніться до поточного завдання.');
+     let next=structuredClone(st);const direct=b.answer==='practice'&&st.phase==='diagnostic'&&!st.attempts.length;
+     if(direct)next=nextDiagnosticModule({...next,counts:{}},contentFor(st));
+     next.textbookOpened=[...new Set([...(st.textbookOpened||[]),st.block])];next.textbookFlow=true;next.diagnosticSelected=st.phase==='diagnostic'&&!direct;
+     return {state:next,event:{action:'textbook_viewed',route:direct?'practice':st.phase,acknowledgementOnly:true,...(direct?{previousQueue:st.queue}:{})}};
+    },moduleId));
+   }
    if(path==='/api/admin/report'&&req.method==='GET'){
     checkAdmin(s);const report=[],cycles=new Set();for(const m of catalog.modules){if(url.searchParams.get('subject')&&m.subjectId!==url.searchParams.get('subject')||url.searchParams.get('moduleFilter')&&m.id!==url.searchParams.get('moduleFilter'))continue;if(m.storage==='local'){if(url.searchParams.get('subject')||url.searchParams.get('moduleFilter'))report.push({profile:'—',moduleId:m.id,moduleName:m.title,current:null,history:[],local:true,error:'Локальний модуль: серверної історії та поділу A/S/V немає.'});continue}for(const profile of profiles){if(url.searchParams.get('profile')&&profile!==url.searchParams.get('profile'))continue;try{const p=await getProgress(profile,m.id);report.push({profile,moduleId:m.id,moduleName:m.title,subjectId:m.subjectId,current:p?publicState(profile,p):null,history:await store.history(profile,m.id)})}catch(e){if(e.status!==503)throw e;report.push({profile,moduleId:m.id,moduleName:m.title,error:e.message,current:null,history:[]})}}}for(const item of report){for(const event of item.history)cycles.add(event.payload.runId||'legacy');if(item.current)cycles.add(item.current.runId);if(url.searchParams.get('cycle'))item.history=item.history.filter(e=>(e.payload.runId||'legacy')===url.searchParams.get('cycle'))}return json(res,200,{report,cycles:[...cycles],subjects:catalog.subjects,modules:catalog.modules.map(m=>({id:m.id,title:m.title,subjectId:m.subjectId,storage:m.storage}))});
    }
@@ -136,7 +147,7 @@ export default async function handler(req,res){
    }
    if(path==='/api/next'&&req.method==='POST'){
     if(!s.profile)fail(403,'Оберіть профіль.');const b=await body(req);
-    return json(res,200,await mutate(s.profile,b,'advance',st=>{if(!['passed','teacher_override'].includes(st.status)||st.queue.length||st.needsReview&&st.status!=='teacher_override'||st.block===contentFor(st).blocks.length-1)fail(409,'Спочатку завершіть поточний блок і перегляньте пояснення.');const next=runtime.get(moduleId).runtime.kind==='diagnostic'?nextDiagnosticModule(st,contentFor(st)):fresh(st.block+1,moduleId);return {state:next,event:{from:st.block,to:next.block,nextVersion:next.contentVersion,skippedBlocks:next.skippedBlocks||[]}}},moduleId));
+    return json(res,200,await mutate(s.profile,b,'advance',st=>{if(!['passed','teacher_override'].includes(st.status)||st.queue.length||st.needsReview&&st.status!=='teacher_override'||st.block===contentFor(st).blocks.length-1)fail(409,'Спочатку завершіть поточний блок і перегляньте пояснення.');const next=runtime.get(moduleId).runtime.kind==='diagnostic'?nextDiagnosticModule(st,contentFor(st)):fresh(st.block+1,moduleId);if(moduleId==='chem-combustion-7')next.textbookFlow=true;return {state:next,event:{from:st.block,to:next.block,nextVersion:next.contentVersion,skippedBlocks:next.skippedBlocks||[]}}},moduleId));
    }
    fail(404,'Такої операції немає.');
   }
