@@ -1,0 +1,4 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {generate,publicQuestion} from '../lesson.mjs';import {explain} from './feedback.mjs';
+for(const s of ['balance','direct','reverse','split','sum','air','integrated'])test(s,()=>{for(let i=0;i<30;i++){const q=generate(s,i);assert.equal(publicQuestion(q).answer,undefined);for(let a=1;a<=5;a++){const e=explain(q,q.answer.map(x=>x+1),a);assert.deepEqual(e.answer,q.answer);assert.ok(e.steps.length>=3);assert.ok(e.visual.type);assert.ok(e.alternative);}}});
+test('final protected',()=>{const e=explain(generate('original'),[0],1);assert.equal(e.originalProtected,true);assert.notEqual(e.answer[0],generate('original').answer[0]);});
+test('atom diagnostic',()=>{const e=explain(generate('balance'),[1,3,2,3]);assert.match(e.diagnosis,/O/);assert.deepEqual(e.visual.left,[2,6,6]);assert.deepEqual(e.visual.right,[2,6,7]);});

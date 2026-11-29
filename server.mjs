@@ -13,6 +13,7 @@ import { createStore } from './server/store.mjs';
 import { moduleStore } from './server/module-store.mjs';
 import { catalog,runtime,publicCatalog,progressSummary } from './server/catalog.mjs';
 import { startDiagnostic,answerDiagnosticModule,nextDiagnosticModule } from './server/chem7/progression.mjs';
+import { articles as chemArticles,referenceEntries,attachExplanation } from './server/chem7/revision.mjs';
 
 const root=dirname(fileURLToPath(import.meta.url));
 const dbPath=resolve(process.env.DATA_PATH || join(root,'runtime','module303.sqlite'));
@@ -28,9 +29,10 @@ const ensureProgress=(profile,moduleId='module303')=>store.init(profile,fresh(0,
 function publicState(profile,p){
  const s=p.state,c=contentFor(s),b=c.blocks[s.block],item=s.queue[0];
  const entry=runtime.get(s.moduleId||'module303'),diagnostic=s.phase==='diagnostic';
+ const chemistry=entry.id==='chem-combustion-7',explanationPending=chemistry&&s.needsReview&&!!s.lastFeedback?.explanation;
  return {profile,moduleId:entry.id,moduleName:entry.title,subjectId:entry.subjectId,version:c.version,revision:p.revision,cycle:s.cycle,block:s.block,blockCount:c.blocks.length,title:diagnostic?'Вхідна діагностика':b.title,theory:diagnostic?[]:Array.isArray(b.theory)?b.theory:[b.theory].filter(Boolean),why:diagnostic?'Визначимо, що вже засвоєно, щоб пропустити знайомі блоки.':b.why||'',phase:s.phase||'practice',progress:progressSummary(s,c.blocks.length,c.blocks),sceneLabels:b.steps||[],
-   scenes:diagnostic?[]:typeof c.scenes==='function'?c.scenes(b.id):c.scenes[b.id],reference:diagnostic||b.id==='final'?null:c.reference,blockMap:c.blocks.map((x,i)=>({title:x.title,status:s.skippedBlocks?.includes(i)?'skipped':s.waivedBlocks?.includes(i)?'waived':s.completedBlocks?.includes(i)||i<s.block?'completed':i===s.block?'current':'pending'})),pendingPractice:Object.values(s.pending||{}).reduce((n,x)=>n+x,0),final:b.id==='final'&&!diagnostic,status:s.status,remaining:s.queue.length,errors:s.errors,feedback:s.lastFeedback||null,
-   waived:s.waived||0,needsReview:!!s.needsReview,question:item?{...publicQuestion(item.question||c.generate(item.skill,item.index)),id:item.instanceId}:null};
+   scenes:diagnostic?[]:typeof c.scenes==='function'?c.scenes(b.id):c.scenes[b.id],reference:diagnostic||b.id==='final'?null:chemistry?{...c.reference,entries:referenceEntries}:c.reference,...(chemistry?{article:!diagnostic&&b.id!=='final'?chemArticles[b.id]||null:null}:{}),blockMap:c.blocks.map((x,i)=>({title:x.title,status:s.skippedBlocks?.includes(i)?'skipped':s.waivedBlocks?.includes(i)?'waived':s.completedBlocks?.includes(i)||i<s.block?'completed':i===s.block?'current':'pending'})),pendingPractice:Object.values(s.pending||{}).reduce((n,x)=>n+x,0),final:b.id==='final'&&!diagnostic,status:s.status,remaining:s.queue.length,errors:s.errors,feedback:s.lastFeedback||null,
+   waived:s.waived||0,needsReview:!!s.needsReview,question:item&&!explanationPending?{...publicQuestion(item.question||c.generate(item.skill,item.index)),id:item.instanceId}:null};
 }
 async function session(req,res){
  const id=(req.headers.cookie||'').split(';').map(x=>x.trim()).find(x=>x.startsWith('lab303='))?.slice(7);
@@ -108,12 +110,17 @@ export default async function handler(req,res){
      const next=runtime.get(moduleId).runtime.kind==='diagnostic'?answerDiagnosticModule(st,answer,b.requestId,c):submit(st,answer,b.requestId,c.generate,c.grade);next.contentVersion=c.version;next.queue=next.queue.map(x=>({...x,instanceId:x.instanceId===item.instanceId||!x.instanceId?randomUUID():x.instanceId,question:x.question||c.generate(x.skill,x.index)}));
      next.needsReview=!!next.lastFeedback?.review;
      next.lastFeedback={...(next.lastFeedback||{}),correct:next.attempts.at(-1).correct,message:q.feedback,added:next.lastFeedback?.added||0,review:next.lastFeedback?.review||false};
-     return {state:next,event:{instanceId:item.instanceId,question:publicQuestion(q),attempt:next.attempts.at(-1),submittedAnswer:b.answer,remaining:next.queue.length,errors:next.errors}};
+     if(moduleId==='chem-combustion-7')attachExplanation(next,item.question||q,b.answer,item.instanceId,c,item.sourceSkill||item.skill);
+     return {state:next,event:{instanceId:item.instanceId,question:publicQuestion(q),attempt:next.attempts.at(-1),submittedAnswer:b.answer,remaining:next.queue.length,errors:next.errors,...(moduleId==='chem-combustion-7'?{explanation:next.lastFeedback.explanation}:{})}};
     },moduleId);return json(res,200,result);
+   }
+   if(path==='/api/explanation/open'&&req.method==='POST'){
+    if(!s.profile)fail(403,'Оберіть профіль.');const b=await body(req);
+    return json(res,200,await mutate(s.profile,b,'review',st=>{if(moduleId!=='chem-combustion-7'||!st.needsReview||!st.lastFeedback?.explanation||b.questionId!==st.lastFeedback.explanationFor)fail(409,'Цей розбір не очікує перегляду.');return {state:{...st,lastFeedback:{...st.lastFeedback,explanationOpened:true}},event:{action:'explanation_opened',questionId:b.questionId,remaining:st.queue.length}}},moduleId));
    }
    if(path==='/api/review'&&req.method==='POST'){
     if(!s.profile)fail(403,'Оберіть профіль.');const b=await body(req);
-    return json(res,200,await mutate(s.profile,b,'review',st=>{if(!['active','passed'].includes(st.status)||!st.needsReview)fail(409,'Перегляд не потрібен.');return {state:{...st,needsReview:false,...(st.phase==='diagnostic'||st.errorsBySkill?{streak:0}:{})},event:{errors:st.errors,remaining:st.queue.length}}},moduleId));
+    return json(res,200,await mutate(s.profile,b,'review',st=>{if(!['active','passed'].includes(st.status)||!st.needsReview)fail(409,'Перегляд не потрібен.');const detailed=moduleId==='chem-combustion-7'&&st.lastFeedback?.explanation;if(detailed&&(!st.lastFeedback.explanationOpened||b.questionId!==st.lastFeedback.explanationFor))fail(409,'Спочатку розкрийте поточний розбір помилки.');return {state:{...st,needsReview:false,...(st.phase==='diagnostic'||st.errorsBySkill?{streak:0}:{})},event:{errors:st.errors,remaining:st.queue.length,...(detailed?{action:'explanation_acknowledged',questionId:b.questionId,acknowledgementOnly:true}:{})}}},moduleId));
    }
    if(path==='/api/next'&&req.method==='POST'){
     if(!s.profile)fail(403,'Оберіть профіль.');const b=await body(req);
