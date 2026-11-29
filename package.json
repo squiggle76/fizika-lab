@@ -5,6 +5,6 @@
   "engines": { "node": "24.x" },
   "scripts": {
     "start": "node server.mjs",
-    "test": "node server/module303/test.mjs && node --test tests/*.test.mjs"
+    "test": "node server/module303/test.mjs && node server/module303/test-v2.mjs && node --test tests/*.test.mjs"
   }
 }

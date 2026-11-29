@@ -7,8 +7,12 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
-import { generate } from '../server/module303/lesson.mjs';
+import { generate,start } from '../server/module303/lesson.mjs';
+import { generate as generateV2 } from '../server/module303/lesson-v2.mjs';
 import { diagram,arcPath } from '../module303-diagram.js';
+
+// Persisted pre-upgrade state intentionally has no contentVersion field.
+function seedLegacy(path){const db=new DatabaseSync(path),state=start();state.cycle=randomUUID();state.queue=state.queue.map(x=>({...x,instanceId:randomUUID(),question:generate(x.skill,x.index)}));db.prepare('INSERT INTO progress VALUES(?,?,?)').run('A',0,JSON.stringify(state));db.prepare('INSERT INTO events(profile,request_id,kind,at,payload) VALUES(?,?,?,?,?)').run('A',state.cycle,'start',new Date().toISOString(),JSON.stringify({version:'303.1',cycle:state.cycle}));db.close()}
 
 test('JSONB key ordering preserves question identity; actual changes remain blocked',async()=>{
  const dir=await mkdtemp(join(tmpdir(),'module303-jsonb-')),dbPath=join(dir,'test.sqlite');
@@ -16,6 +20,7 @@ test('JSONB key ordering preserves question identity; actual changes remain bloc
  let origin,out='';
  try{
   await new Promise((resolve,reject)=>{const timer=setTimeout(()=>reject(Error('server did not start')),10000);proc.stdout.on('data',chunk=>{out+=chunk;if(out.includes('Module303 preview:')){origin=out.match(/http:\/\/[^\s]+/)[0];clearTimeout(timer);resolve()}});proc.once('exit',code=>{clearTimeout(timer);reject(Error('server exited '+code))})});
+  seedLegacy(dbPath);
   const res=await fetch(origin+'/api/session'),session=await res.json(),cookie=res.headers.get('set-cookie').split(';')[0];
   const call=async(path,data)=>{const r=await fetch(origin+'/api/'+path,{method:data===undefined?'GET':'POST',headers:{Cookie:cookie,Origin:origin,...(data===undefined?{}:{'Content-Type':'application/json','X-CSRF-Token':session.csrf})},body:data===undefined?undefined:JSON.stringify(data)});return {status:r.status,body:await r.json()}};
   let state=(await call('profile',{profile:'A'})).body;
@@ -59,9 +64,10 @@ test('HTTP integration: sessions, grading, persistence, atomic history, profiles
   return {s,cookie,async call(path,data,method){const r=await fetch(origin+'/api/'+path,{method:method||(data===undefined?'GET':'POST'),headers:{Cookie:cookie,Origin:origin,...(data===undefined?{}:{'Content-Type':'application/json','X-CSRF-Token':s.csrf})},body:data===undefined?undefined:JSON.stringify(data)});return {status:r.status,body:await r.json()}}};
  }
  const meta=s=>({revision:s.revision,cycle:s.cycle,requestId:randomUUID()});
- const answerFor=s=>{for(let i=0;i<500;i++){const q=generate(s.question.skill,i);if(q.prompt===s.question.prompt&&JSON.stringify(q.diagram)===JSON.stringify(s.question.diagram))return q.answer}throw Error('instance not found')};
+ const answerFor=s=>{for(let i=0;i<500;i++){const q=(s.version==='303.2'?generateV2:generate)(s.question.skill,i);if(q.prompt===s.question.prompt&&JSON.stringify(q.diagram)===JSON.stringify(s.question.diagram))return q.answer}throw Error('instance not found')};
  await launch();
  try{
+  seedLegacy(dbPath);
   const a=await client();assert.equal((await a.call('state')).status,403);
   let state=(await a.call('profile',{profile:'A'})).body;assert.equal(state.remaining,2);assert(!('answer' in state.question));assert(!('feedback' in state.question));
   const original=state.question.id;assert.equal((await a.call('admin/report')).status,403);assert.equal((await a.call('admin/override',{profile:'A',...meta(state)})).status,403);
@@ -91,7 +97,10 @@ test('HTTP integration: sessions, grading, persistence, atomic history, profiles
   const before=(await a.call('admin/report')).body.report[0];assert.equal(before.history.filter(x=>x.kind==='answer').length,6);
   const overridden=(await a.call('admin/override',{profile:'A',...meta(state)})).body;assert.equal(overridden.status,'teacher_override');assert.equal(overridden.waived,state.remaining);assert.equal(overridden.remaining,0);
   const after=(await a.call('admin/report')).body.report[0];assert.equal(after.history.filter(x=>x.kind==='answer').length,6);assert.equal(after.history.at(-1).payload.waived.length,state.remaining);
-  state=(await a.call('next',meta(overridden))).body;assert.equal(state.block,1);assert.notEqual(state.cycle,overridden.cycle);assert.equal(state.errors,0);
+  state=(await a.call('next',meta(overridden))).body;assert.equal(state.block,1);assert.notEqual(state.cycle,overridden.cycle);assert.equal(state.errors,0);assert.equal(state.version,'303.2');assert.equal(state.question.skill,'arcPair');
+  const transition=(await a.call('admin/report')).body.report[0].history;
+  assert(transition.filter(x=>x.kind==='answer'||x.kind==='override').every(x=>x.payload.version==='303.1'));
+  assert.equal(transition.at(-1).payload.version,'303.1');assert.equal(transition.at(-1).payload.nextVersion,'303.2');
   // Finish the complete remaining route using supplied generator answers.
   for(let safety=0;safety<100;safety++){
    if(state.status==='active'){const r=await a.call('answer',{...meta(state),questionId:state.question.id,answer:answerFor(state)});assert.equal(r.status,200);state=r.body}

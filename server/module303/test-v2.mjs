@@ -1,0 +1,4 @@
+import assert from 'node:assert/strict';import {blocks,generate,grade,publicQuestion} from './lesson-v2.mjs';import {scenes} from './scenes-v2.mjs';
+let count=0;for(const b of blocks){assert.equal(b.steps.length,scenes[b.id].length);for(const skill of b.skills){for(let i=0;i<30;i++){const q=generate(skill,i);assert(grade(q,q.answer));assert(!grade(q,null));assert(!('answer' in publicQuestion(q)));if(Array.isArray(q.answer)){assert(!grade(q,[]));if(q.mode==='numeric_fields'||q.mode==='triple')assert(!grade(q,q.answer.map((x,j)=>j===0?x+1:x)));}count++;}}}
+for(let i=0;i<30;i++){const q=generate('recognizeSet',i);assert.deepEqual(q.answer,q.diagram.panels.filter(p=>Object.values(p.points).every(v=>typeof v==='number')).map(p=>p.id));}
+assert.deepEqual(generate('original').answer,[20,40,120]);console.log(`${count} generated instances checked; final answer and recognition independently verified.`);

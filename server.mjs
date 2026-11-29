@@ -5,8 +5,10 @@ import { readFile } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { isDeepStrictEqual } from 'node:util';
-import { blocks, profiles, version, generate, publicQuestion, start, submit, teacherOverride } from './server/module303/lesson.mjs';
-import { scenes } from './server/module303/scenes.mjs';
+import * as legacy from './server/module303/lesson.mjs';
+import * as latest from './server/module303/lesson-v2.mjs';
+import { scenes as legacyScenes } from './server/module303/scenes.mjs';
+import { scenes as latestScenes } from './server/module303/scenes-v2.mjs';
 import { createStore } from './server/store.mjs';
 
 const root=dirname(fileURLToPath(import.meta.url));
@@ -15,14 +17,17 @@ const store=await createStore(dbPath);
 const hash=s=>createHash('sha256').update(s).digest('hex');
 const token=()=>randomBytes(32).toString('hex');
 const fail=(status,message)=>{throw Object.assign(new Error(message),{status})};
-function fresh(block=0){const s=start(block);s.cycle=randomUUID();s.queue=s.queue.map(item=>({...item,instanceId:randomUUID(),question:generate(item.skill,item.index)}));return s}
+const {profiles,start,submit,teacherOverride,publicQuestion}=legacy;
+const contents=new Map([[legacy.version,{...legacy,scenes:legacyScenes}],[latest.version,{...latest,scenes:latestScenes}]]);
+function contentFor(state){const content=contents.get(state.contentVersion||legacy.version);if(!content)fail(409,'Невідома версія навчального блоку. Потрібна перевірка викладача.');return content}
+function fresh(block=0){const s=start(block,latest.blocks);s.contentVersion=latest.version;s.cycle=randomUUID();s.queue=s.queue.map(item=>({...item,instanceId:randomUUID(),question:latest.generate(item.skill,item.index)}));return s}
 const getProgress=profile=>store.read(profile);
-const ensureProgress=profile=>store.init(profile,fresh(),version);
+const ensureProgress=profile=>store.init(profile,fresh(),latest.version);
 function publicState(profile,p){
- const s=p.state,b=blocks[s.block],item=s.queue[0];
- return {profile,version,revision:p.revision,cycle:s.cycle,block:s.block,blockCount:blocks.length,title:b.title,theory:b.theory,
-   scenes:scenes[b.id],final:b.id==='final',status:s.status,remaining:s.queue.length,errors:s.errors,feedback:s.lastFeedback||null,
-   waived:s.waived||0,needsReview:!!s.needsReview,question:item?{...publicQuestion(item.question||generate(item.skill,item.index)),id:item.instanceId}:null};
+ const s=p.state,c=contentFor(s),b=c.blocks[s.block],item=s.queue[0];
+ return {profile,version:c.version,revision:p.revision,cycle:s.cycle,block:s.block,blockCount:c.blocks.length,title:b.title,theory:b.theory,
+   scenes:c.scenes[b.id],final:b.id==='final',status:s.status,remaining:s.queue.length,errors:s.errors,feedback:s.lastFeedback||null,
+   waived:s.waived||0,needsReview:!!s.needsReview,question:item?{...publicQuestion(item.question||c.generate(item.skill,item.index)),id:item.instanceId}:null};
 }
 async function session(req,res){
  const id=(req.headers.cookie||'').split(';').map(x=>x.trim()).find(x=>x.startsWith('lab303='))?.slice(7);
@@ -45,7 +50,7 @@ async function mutate(profile,body,kind,fn){
    if(old){if(old.signature!==signature)fail(409,'Ідентифікатор уже використано іншим запитом.');return publicState(profile,await getProgress(profile))}
    const p=await getProgress(profile);if(!p||body.revision!==p.revision||body.cycle!==p.state.cycle)fail(409,'Стан змінився. Оновіть урок.');
    const {state,event}=fn(p.state);
-   return publicState(profile,await store.commit(profile,body,kind,state,{signature,version,cycle:p.state.cycle,block:p.state.block,...event},signature));
+   return publicState(profile,await store.commit(profile,body,kind,state,{signature,version:contentFor(p.state).version,cycle:p.state.cycle,block:p.state.block,...event},signature));
 }
 const allowed=new Set(['index.html','styles.css','app.js','data.js','diagnostics.js','deep-learning.js','upgrade.js','final-controls.js','subjects.js','euler-course.js','parent-tools.js','module303.js','module303-diagram.js','module303.css']);
 const types={html:'text/html; charset=utf-8',js:'text/javascript; charset=utf-8',css:'text/css; charset=utf-8',png:'image/png',jpg:'image/jpeg'};
@@ -85,13 +90,16 @@ export default async function handler(req,res){
     const result=await mutate(s.profile,b,'answer',st=>{
      const item=st.queue[0];if(st.status!=='active'||!item||b.questionId!==item.instanceId)fail(409,'Це не поточне завдання.');
      if(st.needsReview)fail(409,'Спочатку перегляньте пояснення після п’ятої помилки.');
+     const c=contentFor(st),q=c.generate(item.skill,item.index);
      // JSONB may reorder object keys; compare all values and array order, not JSON text.
-     if(item.question&&!isDeepStrictEqual(item.question,generate(item.skill,item.index)))fail(409,'Версія завдання змінилася. Потрібна перевірка викладача.');
-     if(!(['string','number'].includes(typeof b.answer)||(Array.isArray(b.answer)&&b.answer.length===3&&b.answer.every(x=>['string','number'].includes(typeof x)))))fail(400,'Некоректна відповідь.');
-     const next=submit(st,b.answer,b.requestId);next.queue=next.queue.map(x=>({...x,instanceId:x.instanceId===item.instanceId||!x.instanceId?randomUUID():x.instanceId,question:x.question||generate(x.skill,x.index)}));
+     if(item.question&&!isDeepStrictEqual(item.question,q))fail(409,'Версія завдання змінилася. Потрібна перевірка викладача.');
+     if(!(['string','number'].includes(typeof b.answer)||(Array.isArray(b.answer)&&b.answer.length<=8&&b.answer.every(x=>['string','number'].includes(typeof x)))))fail(400,'Некоректна відповідь.');
+     const normalize=x=>typeof x==='string'?x.trim().replace(',','.'):x;
+     const answer=c.version===latest.version&&q.mode!=='multi_select'?(Array.isArray(b.answer)?b.answer.map(normalize):normalize(b.answer)):b.answer;
+     const next=submit(st,answer,b.requestId,c.generate,c.grade);next.contentVersion=c.version;next.queue=next.queue.map(x=>({...x,instanceId:x.instanceId===item.instanceId||!x.instanceId?randomUUID():x.instanceId,question:x.question||c.generate(x.skill,x.index)}));
      next.needsReview=!!next.lastFeedback?.review;
-     const q=generate(item.skill,item.index);next.lastFeedback={...(next.lastFeedback||{}),correct:next.attempts.at(-1).correct,message:q.feedback,added:next.lastFeedback?.added||0,review:next.lastFeedback?.review||false};
-     return {state:next,event:{instanceId:item.instanceId,question:publicQuestion(q),attempt:next.attempts.at(-1),remaining:next.queue.length,errors:next.errors}};
+     next.lastFeedback={...(next.lastFeedback||{}),correct:next.attempts.at(-1).correct,message:q.feedback,added:next.lastFeedback?.added||0,review:next.lastFeedback?.review||false};
+     return {state:next,event:{instanceId:item.instanceId,question:publicQuestion(q),attempt:next.attempts.at(-1),submittedAnswer:b.answer,remaining:next.queue.length,errors:next.errors}};
     });return json(res,200,result);
    }
    if(path==='/api/review'&&req.method==='POST'){
@@ -100,7 +108,7 @@ export default async function handler(req,res){
    }
    if(path==='/api/next'&&req.method==='POST'){
     if(!s.profile)fail(403,'Оберіть профіль.');const b=await body(req);
-    return json(res,200,await mutate(s.profile,b,'advance',st=>{if(!['passed','teacher_override'].includes(st.status)||st.queue.length||st.block===blocks.length-1)fail(409,'Спочатку завершіть поточний блок.');return {state:fresh(st.block+1),event:{from:st.block,to:st.block+1}}}));
+    return json(res,200,await mutate(s.profile,b,'advance',st=>{if(!['passed','teacher_override'].includes(st.status)||st.queue.length||st.block===contentFor(st).blocks.length-1)fail(409,'Спочатку завершіть поточний блок.');return {state:fresh(st.block+1),event:{from:st.block,to:st.block+1,nextVersion:latest.version}}}));
    }
    fail(404,'Такої операції немає.');
   }

@@ -1,3 +1,6 @@
 runtime/
 .env
 *.sqlite*
+
+.vercel
+.env*

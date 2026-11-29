@@ -1,0 +1,2 @@
+import {scenes as base} from './scenes.mjs';
+export const scenes={...base,intercept:[...base.intercept,{points:{A:30,C:130,B:260,M:80},edges:['BA','BC','MA','MC'],arcs:[{a:30,b:130,label:'100°'},{a:130,b:390,label:'260°'}],marks:[{vertex:'B',ends:'AC',label:'50°'},{vertex:'M',ends:'AC',label:'130°'}],text:'Кути спираються на різні дуги. Якщо вершина переходить на протилежну дугу, змінюється і кут.'}]};
